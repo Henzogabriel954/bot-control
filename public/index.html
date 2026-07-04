@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Discord Bot Web Control</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Socket.IO -->
+  <script src="socket.io/socket.io.js"></script>
+  
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- TOP BAR / HEADER -->
+    <header class="top-header">
+      <div class="header-left">
+        <div class="brand">
+          <i class="fa-brands fa-discord brand-icon"></i>
+          <span class="brand-title">Transmissor Discord</span>
+        </div>
+      </div>
+
+      <!-- BOT PROFILE BADGE (FOTO E NOME DESTACADOS) -->
+      <div class="header-center">
+        <div class="bot-profile-badge" id="botBadge" title="Clique para alterar presença/status">
+          <div class="avatar-container">
+            <img id="botAvatar" src="https://cdn.discordapp.com/embed/avatars/0.png" alt="Bot Avatar">
+            <span class="status-indicator offline" id="botStatusDot"></span>
+          </div>
+          <div class="bot-details">
+            <span class="bot-name" id="botName">Bot Desconectado</span>
+            <span class="bot-subtext" id="botStatusText">Insira o token no .env</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <button class="btn btn-secondary" id="btnOpenPresenceModal" title="Alterar Status do Bot">
+          <i class="fa-solid fa-user-gear"></i> Status
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN DASHBOARD CONTENT -->
+    <div class="dashboard-body">
+      <!-- SIDEBAR -->
+      <aside class="sidebar" id="sidebar">
+        <!-- CHANNEL CONNECTOR BOX -->
+        <div class="sidebar-section">
+          <label class="section-label">ID do Canal do Discord</label>
+          <div class="channel-input-group">
+            <input type="text" id="inputChannelId" placeholder="Cole o ID aqui..." autocomplete="off">
+            <button class="btn btn-primary" id="btnConnectChannel">Conectar</button>
+          </div>
+        </div>
+
+        <!-- RECENT CHANNELS -->
+        <div class="sidebar-section">
+          <div class="section-header">
+            <span class="section-label">Canais Recentes</span>
+            <button class="btn-text" id="btnClearHistory">Limpar</button>
+          </div>
+          <div class="recent-channels-list" id="recentChannelsList">
+            <div class="empty-recent">Nenhum canal selecionado</div>
+          </div>
+        </div>
+
+        <!-- DISCORD GUILDS & CHANNELS EXPLORER -->
+        <div class="sidebar-section explorer-section">
+          <div class="section-header">
+            <span class="section-label">Servidores do Bot</span>
+            <button class="btn-icon" id="btnRefreshGuilds" title="Atualizar">
+              <i class="fa-solid fa-rotate-right"></i>
+            </button>
+          </div>
+          <div class="guilds-container" id="guildsContainer">
+            <div class="loading-state">Carregando servidores do bot...</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- MAIN CHAT CONTENT AREA -->
+      <main class="chat-main">
+        <!-- CHAT HEADER -->
+        <div class="chat-header">
+          <div class="channel-details">
+            <i class="fa-solid fa-hashtag" id="activeChannelIcon"></i>
+            <h2 id="activeChannelName">Nenhum Canal Selecionado</h2>
+            <span class="badge live-badge hidden" id="liveStreamBadge">TRANSMITINDO</span>
+            <span class="channel-topic" id="activeChannelTopic"></span>
+          </div>
+
+          <div class="chat-actions">
+            <div class="chat-search-box">
+              <input type="text" id="inputSearchChat" placeholder="Filtrar...">
+            </div>
+            <button class="btn-icon" id="btnCopyChannelId" title="Copiar ID" disabled><i class="fa-solid fa-copy"></i></button>
+            <button class="btn-icon" id="btnClearMessages" title="Limpar Tela" disabled><i class="fa-solid fa-trash-can"></i></button>
+            <button class="btn-icon" id="btnRefreshMessages" title="Recarregar" disabled><i class="fa-solid fa-arrows-rotate"></i></button>
+          </div>
+        </div>
+
+        <!-- CHAT MESSAGES CONTAINER -->
+        <div class="chat-messages-wrapper" id="chatMessagesWrapper">
+          <div class="chat-welcome" id="chatWelcomeState">
+            <div class="welcome-box">
+              <i class="fa-brands fa-discord welcome-icon"></i>
+              <h3>Painel de Transmissão do Bot</h3>
+              <p>Insira o ID de um canal do Discord na barra lateral para ver as mensagens ao vivo e responder pelo bot.</p>
+            </div>
+          </div>
+
+          <!-- MESSAGES STREAM CONTAINER -->
+          <div class="messages-list hidden" id="messagesList"></div>
+
+          <!-- TYPING INDICATOR BANNER -->
+          <div class="typing-banner hidden" id="typingBanner">
+            <span id="typingUsersText">Digitando...</span>
+          </div>
+
+          <!-- FLOATING SCROLL TO BOTTOM BUTTON -->
+          <button class="btn-scroll-bottom hidden" id="btnScrollBottom">
+            ↓ Novas mensagens
+          </button>
+        </div>
+
+        <!-- CHAT INPUT AREA -->
+        <div class="chat-input-container">
+          <!-- REPLY PREVIEW BAR -->
+          <div class="reply-bar hidden" id="replyBar">
+            <span>Respondendo a <strong id="replyAuthor">Usuário</strong>: <em id="replyContent">"..."</em></span>
+            <button class="btn-close-reply" id="btnCancelReply"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+
+          <!-- FORM INPUT -->
+          <div class="input-form">
+            <div class="input-toolbar">
+              <span class="mode-indicator" id="inputModeIndicator">
+                Digitando como <strong id="botSenderName">Bot</strong>
+              </span>
+            </div>
+
+            <div class="input-row">
+              <textarea id="messageInput" rows="1" placeholder="Enviar mensagem no Discord como o bot..." disabled></textarea>
+              <button class="btn btn-primary btn-send" id="btnSendMessage" disabled>
+                <i class="fa-solid fa-paper-plane"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- MODAL: BOT PRESENCE & ACTIVITY -->
+    <div class="modal-backdrop hidden" id="presenceModal">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>Status e Presença do Bot</h3>
+          <button class="modal-close" id="btnClosePresenceModal"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Status</label>
+            <div class="status-options-grid">
+              <label class="status-option-label">
+                <input type="radio" name="presenceStatus" value="online" checked>
+                <span class="status-badge-item online">Online</span>
+              </label>
+              <label class="status-option-label">
+                <input type="radio" name="presenceStatus" value="idle">
+                <span class="status-badge-item idle">Ausente</span>
+              </label>
+              <label class="status-option-label">
+                <input type="radio" name="presenceStatus" value="dnd">
+                <span class="status-badge-item dnd">Ocupado</span>
+              </label>
+              <label class="status-option-label">
+                <input type="radio" name="presenceStatus" value="invisible">
+                <span class="status-badge-item invisible">Invisível</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="inputActivityText">Frase de Atividade</label>
+            <input type="text" id="inputActivityText" placeholder="Ex: Transmitindo Web Dashboard...">
+          </div>
+
+          <div class="form-group">
+            <label for="selectActivityType">Tipo de Atividade</label>
+            <select id="selectActivityType">
+              <option value="PLAYING">Jogando</option>
+              <option value="LISTENING">Ouvindo</option>
+              <option value="WATCHING">Assistindo</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="btnCancelPresence">Cancelar</button>
+          <button class="btn btn-primary" id="btnUpdatePresence">Salvar Alterações</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Script -->
+  <script src="js/app.js"></script>
+</body>
+</html>
